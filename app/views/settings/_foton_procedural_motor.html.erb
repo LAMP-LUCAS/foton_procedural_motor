@@ -1,0 +1,59 @@
+<%= stylesheet_link_tag 'procedural-motor', plugin: 'foton_procedural_motor' %>
+
+<h2>Foton Procedural Motor</h2>
+
+<div class="motor-settings">
+  <%= form_tag(plugin_settings_save_path(id: 'foton_procedural_motor'), method: :post) do %>
+    <fieldset class="box">
+      <legend><%= l(:label_general) %></legend>
+
+      <p>
+        <label for="settings_auto_setup_trackers"><%= l(:label_auto_setup_trackers) || 'Auto Setup Trackers' %></label>
+        <%= check_box_tag 'settings[auto_setup_trackers]', '1', FotonProceduralMotor.settings['auto_setup_trackers'] == '1' %>
+      </p>
+
+      <p>
+        <label for="settings_hitl_required"><%= l(:label_hitl_required) || 'HITL Required' %></label>
+        <%= check_box_tag 'settings[hitl_required]', '1', FotonProceduralMotor.settings['hitl_required'] == '1' %>
+      </p>
+    </fieldset>
+
+    <fieldset class="box">
+      <legend><%= l(:label_gate_thresholds) || 'Gate Thresholds' %></legend>
+
+      <p>
+        <label for="settings_gate_g4_ppc_threshold">G4 PPC Threshold (%)</label>
+        <%= number_field_tag 'settings[gate_g4_ppc_threshold]',
+                             FotonProceduralMotor.settings['gate_g4_ppc_threshold'],
+                             min: 0, max: 100, step: 1 %>
+      </p>
+
+      <p>
+        <label for="settings_gate_g5_change_order_limit">G5 Change Order Limit (%)</label>
+        <%= number_field_tag 'settings[gate_g5_change_order_limit]',
+                             FotonProceduralMotor.settings['gate_g5_change_order_limit'],
+                             min: 0, max: 100, step: 1 %>
+      </p>
+    </fieldset>
+
+    <fieldset class="box">
+      <legend><%= l(:label_webhook) || 'Webhook' %></legend>
+
+      <p>
+        <label for="settings_mundoaec_webhook_url">MundoAEC Webhook URL</label>
+        <%= url_field_tag 'settings[mundoaec_webhook_url]',
+                          FotonProceduralMotor.settings['mundoaec_webhook_url'],
+                          size: 60 %>
+      </p>
+
+      <p>
+        <label for="settings_webhook_secret">Webhook Secret (HMAC)</label>
+        <%= password_field_tag 'settings[webhook_secret]',
+                                FotonProceduralMotor.settings['webhook_secret'],
+                                size: 40 %>
+      </p>
+    </fieldset>
+
+    <p><%= submit_tag l(:button_save) %></p>
+  <% end %>
+</div>

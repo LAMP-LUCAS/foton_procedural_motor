@@ -1,0 +1,53 @@
+# Gems / build
+*.gem
+*.rbc
+/pkg/
+/InstalledFiles
+
+# Bundler
+/.bundle/
+/vendor/bundle
+/lib/bundler/man/
+
+# Test / coverage
+/coverage/
+/spec/reports/
+/spec/examples.txt
+/test/tmp/
+/spec/tmp/
+/tmp/
+
+# Docs gerados
+/.yardoc/
+/_yardoc/
+/doc/
+/rdoc/
+
+# Ambiente / editors
+/.config
+/.byebug_history
+.rvmrc
+.ruby-gemset
+.ruby-version
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# Segredos e dados de ambiente (nunca versionar)
+.env
+.env.*
+*.secrets
+*.key
+*.pem
+database.yml
+credentials.yml.enc
+
+# Bundler lock (artefato gerado; os 3 plugins irmaos nao trackeam)
+Gemfile.lock
+
+# Auditorias de seguranca (interna — NAO publicar no repo publico)
+docs/D3.1_Remediation_Guide.md
+docs/D4.1_Remediation_Master_Guide.md
+docs/D5.1_Audit_Profundo_*.md

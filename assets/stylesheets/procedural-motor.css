@@ -1,0 +1,79 @@
+.pm-state-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.pm-state-draft        { background: #e5e7eb; color: #374151; }
+.pm-state-pending_approval { background: #fef3c7; color: #92400e; }
+.pm-state-approved     { background: #d1fae5; color: #065f46; }
+.pm-state-rejected     { background: #fee2e2; color: #991b1b; }
+.pm-state-executing    { background: #dbeafe; color: #1e40af; }
+.pm-state-done         { background: #d1fae5; color: #065f46; }
+
+.pm-gate-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.pm-gate-PASS { background: #d1fae5; color: #065f46; }
+.pm-gate-FAIL { background: #fee2e2; color: #991b1b; }
+.pm-gate-WARN { background: #fef3c7; color: #92400e; }
+.pm-gate-PENDING { background: #f3f4f6; color: #6b7280; }
+
+.pm-gate-indicator::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.pm-gate-PASS::before { background: #10b981; }
+.pm-gate-FAIL::before { background: #ef4444; }
+.pm-gate-WARN::before { background: #f59e0b; }
+.pm-gate-PENDING::before { background: #9ca3af; }
+
+.pm-dashboard-card {
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.pm-dashboard-card h3 {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+  color: #374151;
+}
+
+.pm-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+}
+
+.pm-stat-item {
+  text-align: center;
+}
+
+.pm-stat-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.pm-stat-label {
+  font-size: 11px;
+  color: #6b7280;
+  text-transform: uppercase;
+}
