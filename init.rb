@@ -33,6 +33,18 @@ Rails.configuration.to_prepare do
 end
 
 Rails.configuration.after_initialize do
+  # Guard de schema. `Setting.plugin_...` consulta a tabela `settings`, que
+  # ainda não existe quando o banco é novo — e é exatamente o caso de
+  # `RAILS_ENV=test rake db:migrate`, que carrega o environment (e portanto os
+  # plugins) ANTES de criar qualquer tabela. Sem este guard o primeiro
+  # bootstrap de um banco de teste morre em
+  #   PG::UndefinedTable: relation "settings" does not exist
+  # e o ambiente `test` nunca chega a existir.
+  #
+  # Não é defensive: em produção a tabela sempre existe, então o guard é
+  # transparente ali.
+  next unless ActiveRecord::Base.connection.table_exists?('settings')
+
   if Setting.plugin_foton_procedural_motor['auto_setup_trackers'] == '1'
     FotonProceduralMotor::Setup.auto_install!
   end
