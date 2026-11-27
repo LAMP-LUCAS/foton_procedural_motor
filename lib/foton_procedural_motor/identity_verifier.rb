@@ -16,6 +16,16 @@ module FotonProceduralMotor
     SUFFIXES = %w[Client-Id Key-Id Redmine-User-Id Issued-At Nonce Signature Scopes Verified].freeze
     OBRIGATORIOS = %w[Client-Id Key-Id Redmine-User-Id Issued-At Nonce Signature].freeze
 
+    # SR-ID-07 / ADR-141 D4: cada operação tem escopo explícito. `progress` é
+    # escrita de execução de campo, distinta de rascunho/aprovação.
+    SCOPO_LEITURA = 'issues:read'
+    SCOPO_RASCUNHO = 'drafts:write'
+    SCOPO_PROGRESSO = 'progress:write'
+    METODOS_LEITURA = %w[GET HEAD OPTIONS].freeze
+    METODOS_ESCRITA = %w[POST PUT PATCH DELETE].freeze
+    # `/motor/activities/:id/progress`, com barra final ou query string.
+    CAMINHO_PROGRESSO = %r{/activities/[^/]+/progress/?\z}i.freeze
+
     module_function
 
     def headers_from(request)
@@ -61,6 +71,19 @@ module FotonProceduralMotor
         nonce: headers['Nonce'].to_s,
         escopos: headers['Scopes'].to_s.split(',').map(&:strip).reject(&:empty?)
       }
+    end
+
+    # Mapeamento puro operação → escopo (SR-ID-07). Método não reconhecido
+    # devolve nil: o concern traduz isso em 403, nunca em acesso implícito.
+    def scope_exigido(metodo:, path:)
+      metodo = metodo.to_s.upcase
+      return SCOPO_LEITURA if METODOS_LEITURA.include?(metodo)
+      return nil unless METODOS_ESCRITA.include?(metodo)
+
+      caminho = path.to_s.split(/[?#]/, 2).first.to_s
+      return SCOPO_PROGRESSO if CAMINHO_PROGRESSO.match?(caminho)
+
+      SCOPO_RASCUNHO
     end
 
     # Comparação em tempo constante: tamanhos diferentes também custam o

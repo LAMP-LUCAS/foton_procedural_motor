@@ -20,10 +20,9 @@ module FotonProceduralMotor
     FAILED_AUTH_LIMIT = 5
     LOCKOUT_DURATION = 15.minutes
 
-    # SR-ID-07: escopo explícito por operação; nada é implícito.
-    ESCOPO_LEITURA = 'issues:read'
-    ESCOPO_ESCRITA = 'drafts:write'
-    METODOS_LEITURA = %w[GET HEAD OPTIONS].freeze
+    # SR-ID-07: o mapa operação→escopo vive em IdentityVerifier (puro, sem
+    # Rails) para ser verificável isoladamente; aqui só aplicamos a decisão.
+    # `progress:write` não é sinônimo de `drafts:write`.
 
     private
 
@@ -63,22 +62,43 @@ module FotonProceduralMotor
     # Tier 1 — identidade assinada pelo gateway. Qualquer header X-MundoAEC-*
     # sem assinatura válida é rejeitado aqui: nunca confiamos em header cru.
     def authenticate_mundoaec_identity(headers)
-      secret = FotonProceduralMotor.identity_secret
-      identity = FotonProceduralMotor::IdentityVerifier.verify(headers, secret: secret)
+      identity = FotonProceduralMotor::IdentityVerifier.verify(headers, secret: identity_secret)
       return render_auth_error('Invalid MundoAEC identity') unless identity
       return render_auth_error('MundoAEC identity replay detected') unless register_identity_nonce!(identity[:nonce])
 
-      user = User.find_by_id(identity[:redmine_user_id])
+      user = find_identity_user(identity[:redmine_user_id])
       return render_auth_error('MundoAEC identity user inactive') unless user && user.active?
 
-      required_scope = METODOS_LEITURA.include?(request.request_method) ? ESCOPO_LEITURA : ESCOPO_ESCRITA
+      required_scope = FotonProceduralMotor::IdentityVerifier.scope_exigido(
+        metodo: request.request_method, path: request.path
+      )
+      return render_auth_error('MundoAEC identity operation not mapped', :forbidden) if required_scope.nil?
       unless identity[:escopos].include?(required_scope)
         return render_auth_error('MundoAEC identity scope insufficient', :forbidden)
       end
 
       @current_api_user = user
-      Rails.logger.info("[Motor] Gateway identity accepted client=#{identity[:client_id]} user=#{user.id}")
+      log_identity_accepted(identity, user)
       true
+    end
+
+    # Seams estreitos: colaborações de infraestrutura ficam substituíveis em
+    # teste unitário, sem carregar o environment do Redmine. Em produção o
+    # comportamento é o mesmo de antes.
+    def identity_secret
+      FotonProceduralMotor.identity_secret
+    end
+
+    def find_identity_user(id)
+      User.find_by_id(id)
+    end
+
+    def identity_nonce_cache
+      Rails.cache
+    end
+
+    def log_identity_accepted(identity, user)
+      Rails.logger.info("[Motor] Gateway identity accepted client=#{identity[:client_id]} user=#{user.id}")
     end
 
     def render_auth_error(message, status = :unauthorized)
@@ -90,7 +110,7 @@ module FotonProceduralMotor
     # Falha de cache = fail-closed (não aceitamos o mesmo nonce duas vezes).
     def register_identity_nonce!(nonce)
       key = "motor:identity:nonce:#{Digest::SHA256.hexdigest(nonce)}"
-      Rails.cache.write(
+      identity_nonce_cache.write(
         key, 1,
         unless_exist: true,
         expires_in: FotonProceduralMotor::IdentityVerifier::WINDOW_SECONDS
