@@ -52,6 +52,13 @@
                                 FotonProceduralMotor.settings['webhook_secret'],
                                 size: 40 %>
       </p>
+
+      <p>
+        <strong>Identidade MundoAEC (ADR-141)</strong><br>
+        O segredo HMAC compartilhado com o Kong &eacute; provisionado no deploy
+        (<code>rails runner</code>) e nunca &eacute; exibido nesta p&aacute;gina.
+        Sem ele, os headers de identidade s&atilde;o rejeitados (fail-closed).
+      </p>
     </fieldset>
 
     <p><%= submit_tag l(:button_save) %></p>

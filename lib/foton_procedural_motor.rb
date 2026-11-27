@@ -48,6 +48,14 @@ module FotonProceduralMotor
     ENV['FOTON_WEBHOOK_SECRET'].presence || settings['webhook_secret']
   end
 
+  # ADR-141 D3 / SPEC-RULE-078: segredo HMAC compartilhado com o Kong.
+  # Preferimos o setting do plugin (gravado por `rails runner` no deploy, sem
+  # impressão); a variável de ambiente é apenas fallback operacional.
+  def self.identity_secret
+    configured = settings['mundoaec_identity_secret'].to_s
+    configured.empty? ? ENV.fetch('MUNDOAEC_IDENTITY_HMAC_SECRET', '').to_s : configured
+  end
+
   def self.gate_threshold(gate)
     case gate
     when :g4 then (settings['gate_g4_ppc_threshold'] || 80).to_i

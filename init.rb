@@ -22,7 +22,11 @@ Redmine::Plugin.register :foton_procedural_motor do
     gate_g5_change_order_limit: '15',
     hitl_required: '1',
     webhook_secret: '',
-    mundoaec_webhook_url: ''
+    mundoaec_webhook_url: '',
+    # ADR-141 D3 — HMAC compartilhado com o plugin Kong `maec-identity`.
+    # Vazio por padrão = fail-closed. O valor é gravado no deploy via
+    # `rails runner`, nunca versionado nem impresso.
+    mundoaec_identity_secret: ''
   }
 end
 
