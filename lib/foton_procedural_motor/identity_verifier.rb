@@ -9,7 +9,11 @@ module FotonProceduralMotor
   # Nenhuma dependência de Rails: é testável isoladamente e não confia em
   # nenhum header não assinado (inclusive `X-MundoAEC-Verified: 1` forjado).
   #
-  # Payload: client|key|user|issued|nonce — HMAC-SHA256 em hex.
+  # Payload: client|key|user|issued|nonce|escopos — HMAC-SHA256 em hex.
+  # `escopos` é exatamente o valor recebido em X-MundoAEC-Scopes (o Kong
+  # canonicaliza com table.sort + ',' antes de assinar; rota de onboarding
+  # require_link=false envia string vazia). Aqui NÃO reordenamos: adulterar,
+  # remover, adicionar ou reordenar escopos quebra a assinatura (GR-04/A).
   module IdentityVerifier
     WINDOW_SECONDS = 300
     PREFIX = 'X-MundoAEC-'
@@ -58,7 +62,8 @@ module FotonProceduralMotor
         headers['Key-Id'].to_s,
         user,
         headers['Issued-At'].to_s,
-        headers['Nonce'].to_s
+        headers['Nonce'].to_s,
+        headers['Scopes'].to_s
       ].join('|')
       expected = OpenSSL::HMAC.hexdigest('SHA256', secret.to_s, payload)
       return nil unless secure_compare(expected, headers['Signature'].to_s)

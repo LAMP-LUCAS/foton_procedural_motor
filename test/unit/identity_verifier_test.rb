@@ -163,9 +163,14 @@ class IdentityVerifierTest < Minitest::Test
   SECRET = 'segredo-de-teste-p5'
   NOW = 1_764_000_000
 
+  # O payload assinado pelo Kong `maec-identity` é
+  # client|key|user|issued|nonce|escopos, onde `escopos` é EXATAMENTE o valor
+  # do header X-MundoAEC-Scopes (canônico: ordenado e unido por ',' no Kong;
+  # string vazia na rota de onboarding require_link=false). O Redmine não
+  # reordena: qualquer alteração no header invalida a assinatura.
   def headers(user: '42', issued: NOW.to_s, nonce: 'abc123', secret: SECRET, client: 'client-1',
               key: 'key-1', scopes: 'issues:read,drafts:write')
-    payload = [client, key, user, issued, nonce].join('|')
+    payload = [client, key, user, issued, nonce, scopes].join('|')
     signature = OpenSSL::HMAC.hexdigest('SHA256', secret, payload)
     {
       'Client-Id' => client,
@@ -194,6 +199,57 @@ class IdentityVerifierTest < Minitest::Test
     assert_equal 42, identity[:redmine_user_id]
     assert_equal 'client-1', identity[:client_id]
     assert_equal %w[issues:read drafts:write], identity[:escopos]
+  end
+
+  # ── GR-04: escopos dentro do HMAC (opção A) ─────────────────────────────
+  # O valor canônico vem do Kong (table.sort + ","); aqui o Redmine usa o valor
+  # recebido no header, sem reordenar. Qualquer troca/remoção/adição de escopo
+  # no header sem reassinar deve derrubar a verificação (fail-closed).
+
+  def test_escopos_assinados_corretos_sao_aceitos
+    identity = verify(headers(scopes: 'drafts:write,issues:read,progress:write'))
+    refute_nil identity
+    assert_equal %w[drafts:write issues:read progress:write], identity[:escopos]
+  end
+
+  def test_troca_de_escopo_no_header_sem_reassinar_e_rejeitada
+    h = headers(scopes: 'drafts:write,issues:read')
+    h['Scopes'] = 'drafts:write,progress:write'
+    assert_nil verify(h), 'trocar escopo sem reassinar deve falhar'
+  end
+
+  def test_remocao_do_header_de_escopos_e_rejeitada
+    h = headers(scopes: 'drafts:write,issues:read')
+    h.delete('Scopes')
+    assert_nil verify(h), 'remover escopo assinado deve falhar'
+  end
+
+  def test_adicao_de_escopo_no_header_e_rejeitada
+    h = headers(scopes: 'drafts:write')
+    h['Scopes'] = 'drafts:write,issues:read'
+    assert_nil verify(h), 'adicionar escopo sem reassinar deve falhar'
+  end
+
+  def test_ordem_dos_escopos_alterada_e_rejeitada
+    h = headers(scopes: 'drafts:write,issues:read')
+    h['Scopes'] = 'issues:read,drafts:write'
+    assert_nil verify(h), 'a ordem canônica é parte do payload assinado'
+  end
+
+  def test_escopos_vazios_assinados_sao_aceitos_no_onboarding
+    identity = verify(headers(scopes: ''))
+    refute_nil identity, 'require_link=false pode não ter escopos'
+    assert_equal [], identity[:escopos]
+    assert_nil verify(headers(scopes: 'issues:read').merge('Scopes' => ''))
+  end
+
+  def test_escopo_adulterado_no_concern_e_401
+    h = headers_agora(scopes: 'drafts:write,issues:read')
+    h['Scopes'] = 'drafts:write,issues:read,progress:write'
+    harness = IdentityConcernHarness.new(h)
+    assert_equal false, harness.authenticate
+    assert_equal :unauthorized, harness.status
+    assert_equal 'Invalid MundoAEC identity', harness.error
   end
 
   def test_impersonacao_troca_do_usuario_e_rejeitada
@@ -274,8 +330,7 @@ class IdentityVerifierTest < Minitest::Test
   end
 
   def test_progress_com_drafts_write_so_e_403
-    h = headers_agora
-    h['Scopes'] = 'drafts:write'
+    h = headers_agora(scopes: 'drafts:write')
     harness = IdentityConcernHarness.new(h)
     assert_equal false, harness.authenticate
     assert_equal :forbidden, harness.status
@@ -283,8 +338,7 @@ class IdentityVerifierTest < Minitest::Test
   end
 
   def test_progress_com_progress_write_e_autorizado
-    h = headers_agora
-    h['Scopes'] = 'progress:write'
+    h = headers_agora(scopes: 'progress:write')
     harness = IdentityConcernHarness.new(h)
     assert_equal true, harness.authenticate
     assert_nil harness.status
@@ -320,8 +374,7 @@ class IdentityVerifierTest < Minitest::Test
   end
 
   def test_escopo_insuficiente_em_leitura_e_403
-    h = headers_agora
-    h['Scopes'] = 'drafts:write'
+    h = headers_agora(scopes: 'drafts:write')
     harness = IdentityConcernHarness.new(h, method: 'GET', path: '/motor/dashboard')
     assert_equal false, harness.authenticate
     assert_equal :forbidden, harness.status
